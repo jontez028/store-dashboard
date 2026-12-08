@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:#f5f6f8;--card:#fff;--ink:#14181f;--muted:#667085;--line:#e4e7ec;
+  --brand:#0f766e;--brand-soft:#d9f2ee;--warn:#b54708;--warn-soft:#fef0c7;
+  --bad:#b42318;--bad-soft:#fee4e2;--ok:#067647;--ok-soft:#dcfae6;--pos:#6366f1;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1116;--card:#171b22;--ink:#eef0f3;--muted:#98a2b3;--line:#272d37;
+  --brand:#2dd4bf;--brand-soft:#0f2e2b;--warn:#fdb022;--warn-soft:#3a2a07;
+  --bad:#f97066;--bad-soft:#3b1411;--ok:#47cd89;--ok-soft:#0d2e1d;--pos:#818cf8;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.hidden{display:none!important}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;flex:1}
+.who{color:var(--muted);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--card);padding:7px 12px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.tabs{display:flex;gap:6px;margin:0 0 16px;overflow-x:auto}
+.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi,.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .l{color:var(--muted);font-size:12px}
+.kpi .v{font-size:24px;font-weight:650;margin-top:2px}
+.kpi .s{color:var(--muted);font-size:12px;margin-top:2px}
+.panel h2{font-size:14px;margin:0 0 12px}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+.bars{display:flex;align-items:flex-end;gap:6px;height:170px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.bar .stack{width:100%;display:flex;flex-direction:column;justify-content:flex-end;flex:1}
+.bar .seg{width:100%}
+.bar .on{background:var(--brand);border-radius:4px 4px 0 0}
+.bar .pos{background:var(--pos)}
+.bar .d{font-size:10px;color:var(--muted);margin-top:4px}
+.legend{display:flex;gap:14px;margin-top:10px;color:var(--muted);font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tools{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.tools input,.tools select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.tools input{flex:1;min-width:180px}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--bg);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--bg)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;background:var(--brand-soft);color:var(--brand)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.detail td{background:var(--bg);font-size:13px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.login{max-width:360px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+.login h1{font-size:20px;margin:0 0 4px}
+.login p{color:var(--muted);margin:0 0 16px}
+.login label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.login input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.login .btn{width:100%;margin-top:16px;padding:10px}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
+.note{padding:14px 16px;border-radius:10px;background:var(--warn-soft);color:var(--warn);margin-bottom:14px}
+.mini{list-style:none;margin:0;padding:0}
+.mini li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.mini li:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+
+<section id="loginView" class="login hidden">
+  <h1>Store Dashboard</h1>
+  <p>Sign in with your admin or staff account.</p>
+  <form id="loginForm">
+    <label for="em">Email</label>
+    <input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Sign in</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</section>
+
+<div id="appView" class="hidden">
+  <header>
+    <h1>Store Dashboard</h1>
+    <span class="who" id="who"></span>
+    <span class="who" id="updated"></span>
+    <button class="btn" id="refreshBtn">Refresh</button>
+    <button class="btn" id="logoutBtn">Sign out</button>
+  </header>
+  <main>
+    <div id="roleNote" class="note hidden"></div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-t="overview">Overview</button>
+      <button class="tab" data-t="orders">Online orders</button>
+      <button class="tab" data-t="sales">Shop sales</button>
+      <button class="tab" data-t="products">Products</button>
+      <button class="tab" data-t="customers">Customers</button>
+    </div>
+
+    <section id="t-overview">
+      <div class="grid" id="kpis"></div>
+      <div class="two">
+        <div class="panel">
+          <h2>Revenue, last 14 days</h2>
+          <div class="bars" id="chart"></div>
+          <div class="legend"><span><i style="background:var(--brand)"></i>Online orders</span><span><i style="background:var(--pos)"></i>Shop sales</span></div>
+        </div>
+        <div class="panel">
+          <h2>Orders by stage</h2>
+          <ul class="mini" id="stageList"></ul>
+          <h2 style="margin-top:18px">Low stock (5 or fewer)</h2>
+          <ul class="mini" id="lowList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="t-orders" class="hidden">
+      <div class="tools">
+        <input id="oq" placeholder="Search order ID, name, phone, county">
+        <select id="os"><option value="">All stages</option></select>
+        <button class="btn" data-csv="orders">Export CSV</button>
+      </div>
+      <div class="tw"><table id="ordersTable"></table></div>
+    </section>
+
+    <section id="t-sales" class="hidden">
+      <div class="tools">
+        <input id="sq" placeholder="Search sale ID, staff, M-Pesa code">
+        <select id="ss"><option value="">All statuses</option><option value="paid">Paid</option><option value="void">Void</option></select>
+        <select id="sp"><option value="">All payment types</option><option value="cash">Cash</option><option value="mpesa">M-Pesa</option></select>
+        <button class="btn" data-csv="sales">Export CSV</button>
+      </div>
+      <div class="tw"><table id="salesTable"></table></div>
+    </section>
+
+    <section id="t-products" class="hidden">
+      <div class="tools">
+        <input id="pq" placeholder="Search product name">
+        <select id="pc"><option value="">All categories</option></select>
+        <select id="pf"><option value="">All stock levels</option><option value="low">Low stock (5 or fewer)</option><option value="out">Out of stock</option><option value="hidden">Hidden</option></select>
+        <button class="btn" data-csv="products">Export CSV</button>
+      </div>
+      <div class="tw"><table id="productsTable"></table></div>
+    </section>
+
+    <section id="t-customers" class="hidden">
+      <div class="tools">
+        <input id="cq" placeholder="Search name, phone, email, county">
+        <button class="btn" data-csv="customers">Export CSV</button>
+      </div>
+      <div class="tw"><table id="customersTable"></table></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://qlyefnubijmwkamnldzz.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_HF_0_K3FRD_ZmuqnEUIa4A_gfuLztrt';
+// Stage numbers 0 to 4 are stored on orders. Rename these to match your fulfilment flow.
+const STAGES = ['Placed','Confirmed','Packed','Out for delivery','Delivered'];
+const LOW_STOCK = 5;
+const REFRESH_MS = 60000;
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const S = { me:null, orders:[], sales:[], products:[], profiles:[], timer:null };
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kes = n => 'KES ' + Number(n || 0).toLocaleString('en-KE');
+const fmtDate = d => d ? new Date(d).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short'}) : '';
+const dayKey = d => { const x = new Date(d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+const itemsText = items => (Array.isArray(items) ? items : []).map(i => `${esc(i.q)} x ${esc(i.name)} (${kes(i.price)})`).join('<br>');
+
+/* ---------- auth ---------- */
+async function start(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if (session) await boot(session.user); else showLogin();
+}
+function showLogin(){
+  $('appView').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+  clearInterval(S.timer);
+}
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  const { data, error } = await sb.auth.signInWithPassword({ email:$('em').value.trim(), password:$('pw').value });
+  if (error) { $('loginErr').textContent = error.message; return; }
+  $('pw').value = '';
+  await boot(data.user);
+});
+$('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); S.me = null; showLogin(); });
+
+async function boot(user){
+  const { data:prof, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (error) { $('loginErr').textContent = error.message; showLogin(); return; }
+  S.me = prof || { id:user.id, name:user.email, is_admin:false, is_staff:false };
+  $('loginView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('who').textContent = (S.me.name || user.email) + (S.me.is_admin ? ' (admin)' : S.me.is_staff ? ' (staff)' : '');
+  const note = $('roleNote');
+  if (!S.me.is_admin) {
+    note.classList.remove('hidden');
+    note.textContent = S.me.is_staff
+      ? 'Staff view: you can see your own shop sales and the product list. Orders and customers are visible to admins only.'
+      : 'This account is not an admin or staff account, so most data will be empty. Ask the store owner to grant access.';
+  } else note.classList.add('hidden');
+  await load();
+  clearInterval(S.timer);
+  S.timer = setInterval(load, REFRESH_MS);
+}
+
+/* ---------- data ---------- */
+async function load(){
+  const [o, s, p, c] = await Promise.all([
+    sb.from('orders').select('*').order('created_at',{ascending:false}).limit(2000),
+    sb.from('shop_sales').select('*').order('created_at',{ascending:false}).limit(2000),
+    sb.from('products').select('*').order('name'),
+    sb.from('profiles').select('*').order('created_at',{ascending:false})
+  ]);
+  const errs = [o,s,p,c].map(r => r.error && r.error.message).filter(Boolean);
+  if (errs.length) console.warn('Load errors', errs);
+  S.orders = o.data || []; S.sales = s.data || []; S.products = p.data || []; S.profiles = c.data || [];
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-KE',{timeStyle:'short'});
+  fillFilters();
+  renderAll();
+}
+$('refreshBtn').addEventListener('click', load);
+
+/* ---------- rendering ---------- */
+function stagePill(n){
+  const cls = n === 4 ? 'ok' : n === 0 ? 'warn' : '';
+  return `<span class="pill ${cls}">${esc(STAGES[n] ?? 'Stage ' + n)}</span>`;
+}
+function renderAll(){ renderOverview(); renderOrders(); renderSales(); renderProducts(); renderCustomers(); }
+
+function renderOverview(){
+  const paidSales = S.sales.filter(x => x.status === 'paid');
+  const onlineRev = S.orders.reduce((a,x) => a + (x.total||0), 0);
+  const posRev = paidSales.reduce((a,x) => a + (x.total||0), 0);
+  const pending = S.orders.filter(x => x.stage < 4).length;
+  const low = S.products.filter(x => x.stock <= LOW_STOCK);
+  const today = dayKey(new Date());
+  const todayRev = S.orders.filter(x => dayKey(x.created_at) === today).reduce((a,x)=>a+(x.total||0),0)
+                 + paidSales.filter(x => dayKey(x.created_at) === today).reduce((a,x)=>a+(x.total||0),0);
+  $('kpis').innerHTML = [
+    ['Total revenue', kes(onlineRev + posRev), 'Online plus shop'],
+    ['Today', kes(todayRev), 'Online plus shop'],
+    ['Online orders', S.orders.length, kes(onlineRev)],
+    ['Orders to fulfil', pending, 'Not yet delivered'],
+    ['Shop sales', paidSales.length, kes(posRev) + (S.sales.length-paidSales.length ? ` (${S.sales.length-paidSales.length} void)` : '')],
+    ['Low stock items', low.length, `${S.products.length} products in total`]
+  ].map(k => `<div class="kpi"><div class="l">${k[0]}</div><div class="v">${esc(k[1])}</div><div class="s">${esc(k[2])}</div></div>`).join('');
+
+  // 14 day chart
+  const days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+  const rows = days.map(d => {
+    const k = dayKey(d);
+    return {
+      d, online: S.orders.filter(x => dayKey(x.created_at) === k).reduce((a,x)=>a+(x.total||0),0),
+      pos: paidSales.filter(x => dayKey(x.created_at) === k).reduce((a,x)=>a+(x.total||0),0)
+    };
+  });
+  const max = Math.max(1, ...rows.map(r => r.online + r.pos));
+  $('chart').innerHTML = rows.map(r => {
+    const total = r.online + r.pos;
+    return `<div class="bar" title="${esc(r.d.toDateString())}: ${esc(kes(total))}">
+      <div class="stack">
+        <div class="seg pos" style="height:${(r.pos/max)*100}%"></div>
+        <div class="seg on" style="height:${(r.online/max)*100}%"></div>
+      </div>
+      <div class="d">${r.d.getDate()}</div></div>`;
+  }).join('');
+
+  $('stageList').innerHTML = STAGES.map((name, i) =>
+    `<li><span>${esc(name)}</span><b>${S.orders.filter(x => x.stage === i).length}</b></li>`).join('');
+  $('lowList').innerHTML = low.length
+    ? low.slice(0,8).map(p => `<li><span>${esc(p.name)}</span><b>${p.stock}</b></li>`).join('')
+    : '<li><span>All products are stocked</span></li>';
+}
+
+function table(el, head, rows, emptyMsg){
+  if (!rows.length) { el.innerHTML = `<tbody><tr><td class="empty">${esc(emptyMsg)}</td></tr></tbody>`; return; }
+  el.innerHTML = `<thead><tr>${head.map(h => `<th class="${h.num?'num':''}">${esc(h.t)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>`;
+}
+
+function renderOrders(){
+  const q = $('oq').value.toLowerCase(), st = $('os').value;
+  const list = S.orders.filter(o =>
+    (st === '' || String(o.stage) === st) &&
+    [o.id,o.contact_name,o.contact_phone,o.county,o.address].join(' ').toLowerCase().includes(q));
+  table($('ordersTable'),
+    [{t:'Order'},{t:'Customer'},{t:'Location'},{t:'Payment'},{t:'Total',num:1},{t:'Stage'},{t:'Placed'}],
+    list.map(o => `<tr class="click" data-o="${esc(o.id)}">
+      <td>${esc(o.id)}</td>
+      <td>${esc(o.contact_name)}<br><span class="who">${esc(o.contact_phone)}</span></td>
+      <td>${esc(o.county)}<br><span class="who">${esc(o.address)}</span></td>
+      <td>${esc(o.pay)}</td>
+      <td class="num">${kes(o.total)}<br><span class="who">fee ${kes(o.fee)}</span></td>
+      <td>${stagePill(o.stage)}</td>
+      <td>${esc(fmtDate(o.created_at))}</td></tr>`),
+    'No orders to show.');
+}
+$('ordersTable').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-o]'); if (!tr) return;
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains('detail')) { next.remove(); return; }
+  const o = S.orders.find(x => x.id === tr.dataset.o); if (!o) return;
+  const times = Object.entries(o.times || {}).map(([k,v]) => `${esc(STAGES[k] ?? k)}: ${esc(fmtDate(v))}`).join('<br>');
+  tr.insertAdjacentHTML('afterend', `<tr class="detail"><td colspan="7"><b>Items</b><br>${itemsText(o.items)}<br><br><b>Timeline</b><br>${times || 'No timeline recorded'}</td></tr>`);
+});
+
+function renderSales(){
+  const q = $('sq').value.toLowerCase(), st = $('ss').value, pp = $('sp').value;
+  const list = S.sales.filter(s =>
+    (st === '' || s.status === st) && (pp === '' || s.pay === pp) &&
+    [s.id,s.staff_name,s.mpesa_code,s.mpesa_phone,s.note].join(' ').toLowerCase().includes(q));
+  table($('salesTable'),
+    [{t:'Sale'},{t:'Staff'},{t:'Items'},{t:'Payment'},{t:'Total',num:1},{t:'Status'},{t:'Time'}],
+    list.map(s => `<tr>
+      <td>${esc(s.id)}<br><span class="who">${esc(s.branch_id)}</span></td>
+      <td>${esc(s.staff_name)}</td>
+      <td>${itemsText(s.items)}</td>
+      <td>${esc(s.pay)}${s.mpesa_code ? `<br><span class="who">${esc(s.mpesa_code)}</span>` : ''}${s.pay==='cash' && s.change_given!=null ? `<br><span class="who">change ${kes(s.change_given)}</span>`:''}</td>
+      <td class="num">${kes(s.total)}${s.discount ? `<br><span class="who">discount ${kes(s.discount)}</span>`:''}</td>
+      <td><span class="pill ${s.status==='void'?'bad':'ok'}">${esc(s.status)}</span></td>
+      <td>${esc(fmtDate(s.created_at))}</td></tr>`),
+    'No shop sales to show.');
+}
+
+function renderProducts(){
+  const q = $('pq').value.toLowerCase(), c = $('pc').value, f = $('pf').value;
+  const list = S.products.filter(p =>
+    p.name.toLowerCase().includes(q) && (c === '' || p.cat === c) &&
+    (f === '' || (f==='low' && p.stock <= LOW_STOCK) || (f==='out' && p.stock === 0) || (f==='hidden' && p.hidden)));
+  table($('productsTable'),
+    [{t:'Product'},{t:'Category'},{t:'Price',num:1},{t:'Stock',num:1},{t:'Rating',num:1},{t:'Visibility'}],
+    list.map(p => `<tr>
+      <td>${esc(p.name)}</td><td>${esc(p.cat)}</td>
+      <td class="num">${kes(p.price)}${p.old ? `<br><span class="who"><s>${kes(p.old)}</s></span>`:''}</td>
+      <td class="num"><span class="pill ${p.stock===0?'bad':p.stock<=LOW_STOCK?'warn':'ok'}">${p.stock}</span></td>
+      <td class="num">${esc(p.rating)}</td>
+      <td>${p.hidden ? '<span class="pill warn">Hidden</span>' : '<span class="pill ok">Live</span>'}</td></tr>`),
+    'No products match.');
+}
+
+function renderCustomers(){
+  const q = $('cq').value.toLowerCase();
+  const spend = {};
+  S.orders.forEach(o => { spend[o.user_id] = spend[o.user_id] || {n:0,t:0}; spend[o.user_id].n++; spend[o.user_id].t += o.total||0; });
+  const list = S.profiles.filter(p => [p.name,p.phone,p.email,p.county].join(' ').toLowerCase().includes(q));
+  table($('customersTable'),
+    [{t:'Name'},{t:'Contact'},{t:'County'},{t:'Orders',num:1},{t:'Spent',num:1},{t:'Role'},{t:'Joined'}],
+    list.map(p => { const s = spend[p.id] || {n:0,t:0}; return `<tr>
+      <td>${esc(p.name)}</td>
+      <td>${esc(p.phone)}<br><span class="who">${esc(p.email)}</span></td>
+      <td>${esc(p.county)}</td>
+      <td class="num">${s.n}</td><td class="num">${kes(s.t)}</td>
+      <td>${p.is_admin ? '<span class="pill">Admin</span>' : p.is_staff ? '<span class="pill">Staff</span>' : 'Customer'}</td>
+      <td>${esc(fmtDate(p.created_at))}</td></tr>`; }),
+    'No customers to show.');
+}
+
+/* ---------- filters, tabs, export ---------- */
+function fillFilters(){
+  const os = $('os');
+  if (os.options.length === 1) STAGES.forEach((n,i) => os.add(new Option(n, i)));
+  const pc = $('pc'), keep = pc.value;
+  const cats = [...new Set(S.products.map(p => p.cat))].sort();
+  pc.innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  pc.value = keep;
+}
+['oq','os'].forEach(i => $(i).addEventListener('input', renderOrders));
+['sq','ss','sp'].forEach(i => $(i).addEventListener('input', renderSales));
+['pq','pc','pf'].forEach(i => $(i).addEventListener('input', renderProducts));
+$('cq').addEventListener('input', renderCustomers);
+
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  ['overview','orders','sales','products','customers'].forEach(t => $('t-'+t).classList.toggle('hidden', t !== b.dataset.t));
+});
+
+function toCSV(rows){
+  if (!rows.length) return '';
+  const cols = Object.keys(rows[0]);
+  const cell = v => { v = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return '"' + v.replace(/"/g,'""') + '"'; };
+  return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-csv]'); if (!b) return;
+  const map = { orders:S.orders, sales:S.sales, products:S.products, customers:S.profiles };
+  const csv = toCSV(map[b.dataset.csv]);
+  if (!csv) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = b.dataset.csv + '-' + dayKey(new Date()) + '.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+start();
+</script>
+</body>
+</html>
